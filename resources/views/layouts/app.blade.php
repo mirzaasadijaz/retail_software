@@ -1,34 +1,28 @@
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
     <head>
-        <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1">
-        <meta name="csrf-token" content="{{ csrf_token() }}">
-
-        <title>{{ config('app.name', 'Laravel') }}</title>
-
-        <!-- Fonts -->
-        <link rel="preconnect" href="https://fonts.bunny.net">
-        <link href="https://fonts.bunny.net/css?family=figtree:400,500,600&display=swap" rel="stylesheet" />
-
-        <!-- Scripts -->
-        @vite(['resources/css/app.css', 'resources/js/app.js'])
+        @include('layouts.head', ['title' => $title ?? null])
     </head>
-    <body class="font-sans antialiased">
-        <div class="min-h-screen bg-gray-100 dark:bg-gray-900">
-            @include('layouts.navigation')
+    <body class="bg-slate-50 font-sans text-slate-900 antialiased" x-data="{ nav: false }" @keydown.escape.window="nav = false">
+        <a href="#main" class="sr-only z-50 rounded-lg bg-white px-4 py-2 font-semibold text-brand-700 focus:not-sr-only focus:fixed focus:left-4 focus:top-4">Skip to content</a>
 
-            <!-- Page Heading -->
-            @isset($header)
-                <header class="bg-white dark:bg-gray-800 shadow">
-                    <div class="max-w-7xl mx-auto py-6 px-4 sm:px-6 lg:px-8">
-                        {{ $header }}
-                    </div>
-                </header>
-            @endisset
+        @include('layouts.navigation')
 
-            <!-- Page Content -->
-            <main>
+        <div class="lg:pl-60">
+            <header class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 pt-6 sm:px-8 lg:pt-9">
+                <div class="min-w-0">
+                    <h1 class="break-words text-2xl font-semibold tracking-tight">{{ $title }}</h1>
+                    @isset($subtitle)
+                        <p class="mt-1 text-sm text-slate-600">{{ $subtitle }}</p>
+                    @endisset
+                </div>
+                @isset($actions)
+                    <div class="flex flex-wrap gap-3">{{ $actions }}</div>
+                @endisset
+            </header>
+
+            <main id="main" class="mx-auto max-w-6xl px-4 py-6 sm:px-8">
+                <x-flash />
                 {{ $slot }}
             </main>
         </div>

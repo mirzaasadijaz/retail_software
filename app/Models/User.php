@@ -2,18 +2,20 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Enums\UserRole;
+use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
 class User extends Authenticatable
 {
-    /** @use HasFactory<\Database\Factories\UserFactory> */
+    /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
     /**
-     * The attributes that are mass assignable.
+     * The attributes that are mass assignable. "role" is left out on purpose so
+     * that no form can ever promote an account.
      *
      * @var list<string>
      */
@@ -21,6 +23,15 @@ class User extends Authenticatable
         'name',
         'email',
         'password',
+    ];
+
+    /**
+     * Mirrors the column default so unsaved and freshly created users have a role.
+     *
+     * @var array<string, string>
+     */
+    protected $attributes = [
+        'role' => 'staff',
     ];
 
     /**
@@ -43,6 +54,18 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'role' => UserRole::class,
         ];
+    }
+
+    public function isAdmin(): bool
+    {
+        return $this->role === UserRole::Admin;
+    }
+
+    public function isLastAdmin(): bool
+    {
+        return $this->isAdmin()
+            && static::query()->where('role', UserRole::Admin)->whereKeyNot($this->getKey())->doesntExist();
     }
 }

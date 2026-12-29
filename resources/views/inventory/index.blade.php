@@ -1,283 +1,113 @@
-{{-- <x-app-layout>
-    <x-slot name="header">
-        <h2 class="font-semibold text-xl text-gray-800 leading-tight">
-            {{ __('Inventory Management') }}
-        </h2>
-    </x-slot>
-
-    <div class="py-12">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
-            @if (session('success'))
-                <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded mb-4">
-                    {{ session('success') }}
-                </div>
-            @endif
-
-            @if ($errors->any())
-                <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
-                    <ul class="list-disc list-inside">
-                        @foreach ($errors->all() as $error)
-                            <li>{{ $error }}</li>
-                        @endforeach
-                    </ul>
-                </div>
-            @endif
-
-            <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg mb-6">
-                <div class="p-6 text-gray-900">
-                    <h3 class="text-lg font-semibold mb-4">Add/Use Inventory</h3>
-                    <form action="{{ route('inventory.store') }}" method="POST" class="space-y-4">
-                        @csrf
-
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div>
-                                <label for="product_id" class="block text-gray-700 text-sm font-bold mb-2">Select Product *</label>
-                                <select name="product_id" id="product_id"
-                                    class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline @error('product_id') border-red-500 @enderror"
-                                    required>
-                                    <option value="">-- Select Product --</option>
-                                    @foreach ($products as $product)
-                                        <option value="{{ $product->id }}" {{ old('product_id') == $product->id ? 'selected' : '' }}>
-                                            {{ $product->name }} (Available: {{ $product->quantity }})
-                                        </option>
-                                    @endforeach
-                                </select>
-                                @error('product_id')
-                                    <p class="text-red-500 text-xs italic mt-1">{{ $message }}</p>
-                                @enderror
-                            </div>
-
-                            <div>
-                                <label for="type" class="block text-gray-700 text-sm font-bold mb-2">Transaction Type *</label>
-                                <select name="type" id="type"
-                                    class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline @error('type') border-red-500 @enderror"
-                                    required>
-                                    <option value="">-- Select Type --</option>
-                                    <option value="add" {{ old('type') == 'add' ? 'selected' : '' }}>Add Quantity</option>
-                                    <option value="use" {{ old('type') == 'use' ? 'selected' : '' }}>Use Quantity</option>
-                                </select>
-                                @error('type')
-                                    <p class="text-red-500 text-xs italic mt-1">{{ $message }}</p>
-                                @enderror
-                            </div>
-                        </div>
-
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div>
-                                <label for="quantity" class="block text-gray-700 text-sm font-bold mb-2">Quantity *</label>
-                                <input type="number" name="quantity" id="quantity" value="{{ old('quantity') }}" min="1"
-                                    class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline @error('quantity') border-red-500 @enderror"
-                                    required>
-                                @error('quantity')
-                                    <p class="text-red-500 text-xs italic mt-1">{{ $message }}</p>
-                                @enderror
-                            </div>
-
-                            <div>
-                                <label for="notes" class="block text-gray-700 text-sm font-bold mb-2">Notes</label>
-                                <input type="text" name="notes" id="notes" value="{{ old('notes') }}"
-                                    class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline">
-                            </div>
-                        </div>
-
-                        <div>
-                            <button type="submit" class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline">
-                                Submit Transaction
-                            </button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-
-            <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
-                <div class="p-6 text-gray-900">
-                    <h3 class="text-lg font-semibold mb-4">Current Inventory</h3>
-                    <div class="overflow-x-auto">
-                        <table class="min-w-full divide-y divide-gray-200">
-                            <thead class="bg-gray-50">
-                                <tr>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Product</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">SKU</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Available Qty</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Price</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Net Total</th>
-                                </tr>
-                            </thead>
-                            <tbody class="bg-white divide-y divide-gray-200">
-                                @forelse ($products as $product)
-                                    <tr>
-                                        <td class="px-6 py-4 whitespace-nowrap font-medium">{{ $product->name }}</td>
-                                        <td class="px-6 py-4 whitespace-nowrap">{{ $product->sku ?? '-' }}</td>
-                                        <td class="px-6 py-4 whitespace-nowrap">
-                                            <span class="px-3 py-1 inline-flex text-sm leading-5 font-semibold rounded-full
-                                                {{ $product->quantity > 10 ? 'bg-green-100 text-green-800' : ($product->quantity > 0 ? 'bg-yellow-100 text-yellow-800' : 'bg-red-100 text-red-800') }}">
-                                                {{ $product->quantity }}
-                                            </span>
-                                        </td>
-                                        <td class="px-6 py-4 whitespace-nowrap">${{ number_format($product->price, 2) }}</td>
-                                        <td class="px-6 py-4 whitespace-nowrap font-semibold text-green-600">${{ number_format($product->net_total, 2) }}</td>
-                                    </tr>
-                                @empty
-                                    <tr>
-                                        <td colspan="5" class="px-6 py-4 text-center text-gray-500">
-                                            No products found. <a href="{{ route('products.create') }}" class="text-blue-600 hover:text-blue-800">Create your first product</a>
-                                        </td>
-                                    </tr>
-                                @endforelse
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-</x-app-layout> --}}
+@php($selected = old('product_id', request('product')))
 
 <x-app-layout>
-    <x-slot name="header">
-        <div class="flex justify-between items-center">
-        <h2 class="font-semibold text-xl text-white leading-tight">
-            {{ __('Inventory Management') }}
-        </h2>
-            <a href="{{ route('dashboard') }}" class="bg-gray-500 hover:bg-gray-700 text-white font-bold py-2 px-4 rounded">
-                Back to Dashboard
-            </a>
-        </div>
+    <x-slot:title>Inventory</x-slot>
+    <x-slot:actions>
+        <a href="{{ route('inventory.transactions') }}" class="btn-secondary">View all movements</a>
     </x-slot>
 
-    <div class="py-12">
-        <div class="max-w-7xl mx-auto sm:px-6 lg:px-8">
-            {{-- Success Message --}}
-            @if (session('success'))
-                <div class="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded mb-4">
-                    {{ session('success') }}
-                </div>
-            @endif
+    <div class="grid items-start gap-6 lg:grid-cols-3">
+        <form action="{{ route('inventory.store') }}" method="POST" class="card space-y-5 p-5">
+            <h2 class="font-semibold">Record a movement</h2>
 
-            {{-- Custom Error Message from Controller --}}
-            @if (session('error'))
-                <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
-                    {{ session('error') }}
-                </div>
-            @endif
+            <x-field name="product_id" label="Product" required>
+                <select id="product_id" name="product_id" required class="field" @error('product_id') aria-invalid="true" aria-describedby="product_id-error" @enderror>
+                    <option value="">Select a product</option>
+                    @foreach ($options as $option)
+                        <option value="{{ $option->id }}" @selected((string) $selected === (string) $option->id)>{{ $option->name }} ({{ $option->quantity }} in stock)</option>
+                    @endforeach
+                </select>
+            </x-field>
 
-            {{-- Validation Errors --}}
-            @if ($errors->any())
-                <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
-                    <ul class="list-disc list-inside">
-                        @foreach ($errors->all() as $error)
-                            <li>{{ $error }}</li>
+            <fieldset>
+                <legend class="label">Movement type</legend>
+                <div class="grid grid-cols-2 gap-2">
+                    @foreach (App\Enums\MovementType::cases() as $type)
+                        <label class="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50">
+                            <input type="radio" name="type" value="{{ $type->value }}" required @checked(old('type', 'add') === $type->value) class="border-slate-300 text-brand-600 focus:ring-brand-500">
+                            {{ $type->label() }}
+                        </label>
+                    @endforeach
+                </div>
+                @error('type')
+                    <p class="mt-1.5 text-sm text-red-700">{{ $message }}</p>
+                @enderror
+            </fieldset>
+
+            <x-field name="quantity" label="Quantity" required>
+                <input type="number" id="quantity" name="quantity" value="{{ old('quantity') }}" required min="1" max="{{ config('retail.max_quantity') }}" step="1" class="field"
+                    @error('quantity') aria-invalid="true" aria-describedby="quantity-error" @enderror>
+            </x-field>
+
+            <x-field name="notes" label="Notes">
+                <input type="text" id="notes" name="notes" value="{{ old('notes') }}" maxlength="500" placeholder="Delivery, sale, damage…" class="field"
+                    @error('notes') aria-invalid="true" aria-describedby="notes-error" @enderror>
+            </x-field>
+
+            <x-primary-button class="w-full">Record movement</x-primary-button>
+            @csrf
+        </form>
+
+        <section class="card overflow-hidden lg:col-span-2" aria-labelledby="levels">
+            <h2 id="levels" class="px-5 pt-5 font-semibold">Current stock</h2>
+            <form method="GET" role="search" class="flex flex-wrap items-end gap-3 border-b border-slate-200 px-5 pb-4 pt-3">
+                <div class="min-w-40 grow">
+                    <label for="search" class="sr-only">Search by name or SKU</label>
+                    <input type="search" id="search" name="search" value="{{ request('search') }}" placeholder="Name or SKU" class="field">
+                </div>
+                <div class="w-36">
+                    <label for="status" class="sr-only">Stock level</label>
+                    <select id="status" name="status" class="field">
+                        <option value="">All levels</option>
+                        @foreach (App\Enums\StockStatus::cases() as $status)
+                            <option value="{{ $status->value }}" @selected(request('status') === $status->value)>{{ $status->label() }}</option>
                         @endforeach
-                    </ul>
+                    </select>
                 </div>
-            @endif
+                <button type="submit" class="btn-secondary">Apply</button>
+                @if (request()->anyFilled(['search', 'status']))
+                    <a href="{{ route('inventory.index') }}" class="link py-2 text-sm">Clear</a>
+                @endif
+            </form>
 
-            <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg mb-6">
-                <div class="p-6 text-gray-900">
-                    <h3 class="text-lg font-semibold mb-4">Add/Use Inventory</h3>
-                    <form action="{{ route('inventory.store') }}" method="POST" class="space-y-4">
-                        @csrf
-
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div>
-                                <label for="product_id" class="block text-gray-700 text-sm font-bold mb-2">Select Product *</label>
-                                <select name="product_id" id="product_id"
-                                    class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline @error('product_id') border-red-500 @enderror"
-                                    required>
-                                    <option value="">-- Select Product --</option>
-                                    @foreach ($products as $product)
-                                        <option value="{{ $product->id }}" {{ old('product_id') == $product->id ? 'selected' : '' }}>
-                                            {{ $product->name }} (Available: {{ $product->quantity }})
-                                        </option>
-                                    @endforeach
-                                </select>
-                                @error('product_id')
-                                    <p class="text-red-500 text-xs italic mt-1">{{ $message }}</p>
-                                @enderror
-                            </div>
-
-                            <div>
-                                <label for="type" class="block text-gray-700 text-sm font-bold mb-2">Transaction Type *</label>
-                                <select name="type" id="type"
-                                    class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline @error('type') border-red-500 @enderror"
-                                    required>
-                                    <option value="">-- Select Type --</option>
-                                    <option value="add" {{ old('type') == 'add' ? 'selected' : '' }}>Add Quantity</option>
-                                    <option value="use" {{ old('type') == 'use' ? 'selected' : '' }}>Use Quantity</option>
-                                </select>
-                                @error('type')
-                                    <p class="text-red-500 text-xs italic mt-1">{{ $message }}</p>
-                                @enderror
-                            </div>
-                        </div>
-
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div>
-                                <label for="quantity" class="block text-gray-700 text-sm font-bold mb-2">Quantity *</label>
-                                <input type="number" name="quantity" id="quantity" value="{{ old('quantity') }}" min="1"
-                                    class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline @error('quantity') border-red-500 @enderror"
-                                    required>
-                                @error('quantity')
-                                    <p class="text-red-500 text-xs italic mt-1">{{ $message }}</p>
-                                @enderror
-                            </div>
-
-                            <div>
-                                <label for="notes" class="block text-gray-700 text-sm font-bold mb-2">Notes</label>
-                                <input type="text" name="notes" id="notes" value="{{ old('notes') }}"
-                                    class="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline">
-                            </div>
-                        </div>
-
-                        <div>
-                            <button type="submit" class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded focus:outline-none focus:shadow-outline">
-                                Submit Transaction
-                            </button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-
-            <div class="bg-white overflow-hidden shadow-sm sm:rounded-lg">
-                <div class="p-6 text-gray-900">
-                    <h3 class="text-lg font-semibold mb-4">Current Inventory</h3>
-                    <div class="overflow-x-auto">
-                        <table class="min-w-full divide-y divide-gray-200">
-                            <thead class="bg-gray-50">
+            @if ($products->isEmpty())
+                <x-empty-state title="No products found">
+                    @if (request()->anyFilled(['search', 'status']))
+                        Try a different search, or clear the filters.
+                    @else
+                        Stock levels appear here once products have been added.
+                    @endif
+                </x-empty-state>
+            @else
+                <div class="relative overflow-x-auto">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Product</th>
+                                <th scope="col">Stock</th>
+                                <th scope="col" class="num">Quantity</th>
+                                <th scope="col" class="num">Stock value</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach ($products as $product)
                                 <tr>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Product</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">SKU</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Available Qty</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Price</th>
-                                    <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Net Total</th>
+                                    <td>
+                                        <a href="{{ route('products.show', $product) }}" class="font-medium text-slate-900 hover:text-brand-700 hover:underline">{{ $product->name }}</a>
+                                        <span class="block text-xs text-slate-500">{{ $product->sku ?? 'No SKU' }}</span>
+                                    </td>
+                                    <td><x-stock-badge :status="$product->stockStatus()" /></td>
+                                    <td class="num">{{ number_format($product->quantity) }}</td>
+                                    <td class="num"><x-money :amount="$product->net_total" /></td>
                                 </tr>
-                            </thead>
-                            <tbody class="bg-white divide-y divide-gray-200">
-                                @forelse ($products as $product)
-                                    <tr>
-                                        <td class="px-6 py-4 whitespace-nowrap font-medium">{{ $product->name }}</td>
-                                        <td class="px-6 py-4 whitespace-nowrap">{{ $product->sku ?? '-' }}</td>
-                                        <td class="px-6 py-4 whitespace-nowrap">
-                                            <span class="px-3 py-1 inline-flex text-sm leading-5 font-semibold rounded-full
-                                                {{ $product->quantity > 10 ? 'bg-green-100 text-green-800' : ($product->quantity > 0 ? 'bg-yellow-100 text-yellow-800' : 'bg-red-100 text-red-800') }}">
-                                                {{ $product->quantity }}
-                                            </span>
-                                        </td>
-                                        <td class="px-6 py-4 whitespace-nowrap">Rs. {{ number_format($product->price, 2) }}</td>
-                                        <td class="px-6 py-4 whitespace-nowrap font-semibold text-green-600">Rs. {{ number_format($product->net_total, 2) }}</td>
-                                    </tr>
-                                @empty
-                                    <tr>
-                                        <td colspan="5" class="px-6 py-4 text-center text-gray-500">
-                                            No products found. <a href="{{ route('products.create') }}" class="text-blue-600 hover:text-blue-800">Create your first product</a>
-                                        </td>
-                                    </tr>
-                                @endforelse
-                            </tbody>
-                        </table>
-                    </div>
+                            @endforeach
+                        </tbody>
+                    </table>
                 </div>
-            </div>
-        </div>
+                @if ($products->hasPages())
+                    <div class="border-t border-slate-200 px-5 py-4">{{ $products->links() }}</div>
+                @endif
+            @endif
+        </section>
     </div>
 </x-app-layout>

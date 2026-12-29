@@ -2,92 +2,81 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\MovementType;
+use App\Enums\StockStatus;
+use App\Exceptions\StockException;
+use App\Http\Requests\StoreMovementRequest;
 use App\Models\Product;
 use App\Models\ProductTransaction;
+use App\Services\InventoryService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
 
 class InventoryController extends Controller
 {
     /**
-     * Display the inventory management page
+     * Current stock levels and the form that records a movement.
      */
-    public function index()
+    public function index(Request $request): View
     {
-        $products = Product::orderBy('name')->get();
-        return view('inventory.index', compact('products'));
+        return view('inventory.index', [
+            'products' => Product::query()
+                ->search($request->string('search')->trim()->value())
+                ->withStockStatus($request->enum('status', StockStatus::class))
+                ->orderBy('name')
+                ->paginate(15)
+                ->withQueryString(),
+            'options' => Product::query()->orderBy('name')->get(['id', 'name', 'sku', 'quantity']),
+        ]);
     }
 
     /**
-     * Store a new inventory transaction (add or use stock)
+     * Record a stock movement (add or use stock).
      */
-    public function store(Request $request)
+    public function store(StoreMovementRequest $request, InventoryService $inventory): RedirectResponse
     {
-        $validated = $request->validate([
-            'product_id' => 'required|exists:products,id',
-            'type' => 'required|in:add,use',
-            'quantity' => 'required|integer|min:1',
-            'notes' => 'nullable|string|max:500',
-        ]);
+        $type = $request->enum('type', MovementType::class);
 
         try {
-            DB::transaction(function () use ($validated) {
-                $product = Product::lockForUpdate()->findOrFail($validated['product_id']);
-
-                // Check if we have enough stock for 'use' transactions
-                if ($validated['type'] === 'use' && $product->quantity < $validated['quantity']) {
-                    throw new \Exception('Insufficient quantity available. Current stock: ' . $product->quantity);
-                }
-
-                // Create transaction record
-                ProductTransaction::create($validated);
-
-                // Update product quantity
-                if ($validated['type'] === 'add') {
-                    $product->quantity += $validated['quantity'];
-                } else {
-                    $product->quantity -= $validated['quantity'];
-                }
-
-                $product->save();
-            });
-
-            $message = $validated['type'] === 'add'
-                ? 'Stock added successfully!'
-                : 'Stock removed successfully!';
-
-            return redirect()->route('inventory.index')
-                ->with('success', $message);
-
-        } catch (\Exception $e) {
-            return redirect()->route('inventory.index')
-                ->with('error', $e->getMessage())
-                ->withInput();
+            $movement = $inventory->record(
+                $request->integer('product_id'),
+                $type,
+                $request->integer('quantity'),
+                $request->user(),
+                $request->validated('notes'),
+            );
+        } catch (StockException $e) {
+            return back()->withInput()->withErrors(['quantity' => $e->getMessage()]);
         }
+
+        $verb = $type === MovementType::Add ? 'added' : 'removed';
+
+        return back()->with('success', "Stock {$verb} successfully. New balance: {$movement->balance_after}.");
     }
 
     /**
-     * Display transaction history for a specific product
+     * The movement ledger across all products.
      */
-//     public function history($productId)
-//     {
-//         $product = Product::findOrFail($productId);
-//         $transactions = ProductTransaction::where('product_id', $productId)
-//             ->orderBy('created_at', 'desc')
-//             ->paginate(20);
+    public function transactions(Request $request): View
+    {
+        $filters = $request->validate([
+            'search' => ['nullable', 'string', 'max:255'],
+            'type' => ['nullable', 'string'],
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
+        ]);
 
-//         return view('inventory.history', compact('product', 'transactions'));
-//     }
+        $transactions = ProductTransaction::query()
+            ->with(['product', 'user'])
+            ->when($filters['search'] ?? null, fn ($q, $term) => $q->whereHas('product', fn ($q) => $q->search($term)))
+            ->when($request->enum('type', MovementType::class), fn ($q, $type) => $q->where('type', $type))
+            ->when($filters['from'] ?? null, fn ($q, $date) => $q->where('created_at', '>=', $date.' 00:00:00'))
+            ->when($filters['to'] ?? null, fn ($q, $date) => $q->where('created_at', '<=', $date.' 23:59:59'))
+            ->newestFirst()
+            ->paginate(20)
+            ->withQueryString();
 
-//     /**
-//      * Display all recent transactions
-//      */
-//     public function transactions()
-//     {
-//         $transactions = ProductTransaction::with('product')
-//             ->orderBy('created_at', 'desc')
-//             ->paginate(50);
-
-//         return view('inventory.transactions', compact('transactions'));
-//     }
+        return view('inventory.transactions', compact('transactions'));
+    }
 }

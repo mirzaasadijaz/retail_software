@@ -1,37 +1,26 @@
-# PHP 8.2 (ya aapka version) istemal karein
-FROM richarvey/nginx-php-fpm:2.0.0
-
-# Server par app ka folder banayein
-WORKDIR /var/www/html
-
-# Zaroori packages install karein (apk ke zariye)
-RUN apk update && apk add --no-cache git unzip
-
-# Composer install karein
-COPY --from=composer:latest /usr/bin/composer /usr/bin/composer
-
-# Pehle sirf composer files copy karein taake cache ho sakein
+# 1. PHP dependencies (the CSS build scans Laravel's pagination views, so this comes first)
+FROM composer:2 AS vendor
+WORKDIR /app
 COPY composer.json composer.lock ./
-
-# Dependencies install karein (production ke liye)
-RUN composer install --no-interaction --no-dev --prefer-dist --optimize-autoloader
-
-# Ab poora code copy karein
+RUN composer install --no-dev --no-interaction --no-scripts --no-autoloader --prefer-dist --ignore-platform-reqs
 COPY . .
+RUN composer dump-autoload --no-dev --optimize --no-scripts
 
-# Nginx config ko copy karein
-COPY .docker/nginx.conf /etc/nginx/sites-available/nginx.conf
+# 2. Front-end assets
+FROM node:22-alpine AS assets
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci
+COPY --from=vendor /app ./
+RUN npm run build
 
-# Startup script ko copy karke executable banayein
-COPY .docker/entrypoint.sh /usr/bin/entrypoint.sh
-RUN chmod +x /usr/bin/entrypoint.sh
+# 3. Runtime: nginx and PHP-FPM, unprivileged, with the MySQL and PostgreSQL drivers built in
+FROM serversideup/php:8.3-fpm-nginx
+COPY --from=vendor --chown=www-data:www-data /app ./
+COPY --from=assets --chown=www-data:www-data /app/public/build ./public/build
+COPY --chmod=755 .docker/entrypoint.sh /etc/entrypoint.d/60-retail.sh
 
-# File permissions set karein (Laravel ke liye zaroori)
-RUN chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache
+# Safe defaults. The platform supplies APP_KEY, APP_URL and DB_*.
+ENV APP_ENV=production APP_DEBUG=false LOG_CHANNEL=stderr PHP_OPCACHE_ENABLE=1 NGINX_LISTEN_IP_PROTOCOL=ipv4
 
-# Yeh port Render ko batata hai ke app kahan chal rahi hai
-EXPOSE 80
-
-# App ko start karne ka command
-CMD ["/usr/bin/entrypoint.sh"]
-```
+EXPOSE 8080
